@@ -208,7 +208,10 @@ async fn every_case_of_every_contract_spoken_is_recorded_and_read_as_the_core_re
 fn the_manifest_names_the_image_and_version_this_crate_publishes() {
     assert_eq!(
         text(&adapter(), "image"),
-        format!("ghcr.io/lemonfiber/{}", env!("CARGO_PKG_NAME"))
+        format!(
+            "ghcr.io/{}",
+            env!("CARGO_PKG_REPOSITORY").trim_start_matches("https://github.com/")
+        )
     );
     let version = manifest()
         .get("plugin")
