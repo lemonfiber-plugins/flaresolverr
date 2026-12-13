@@ -32,9 +32,9 @@ LOG_LEVEL = { setting = "flaresolverr:log-level", default = "info" }
 [[service]]
 id          = "flaresolverr-adapter"
 name        = "FlareSolverr adapter"
-image       = "ghcr.io/lemonfiber/flaresolverr-adapter"
-digest      = "sha256:222fec19d85d01f91fac11d68c8e0be4ccdb9dc77105d61c4c334d25625ddb97"
-tag         = "main-88b21fb3cf4e"
+image       = "ghcr.io/lemonfiber-plugins/flaresolverr"
+digest      = "sha256:dc6e91b3d8ce578811cbdb6e7041a285cada680e5cc81353abb9901cd011f1bb"
+tag         = "main-098b56a26e7c"
 criticality = "enhancing"
 reaches     = ""
 asks_for    = "Nothing beyond this machine but the names it looks up. It answers lemonfiber's indexer.proxy contract by handing FlareSolverr, beside it, each address that passes its screen."
