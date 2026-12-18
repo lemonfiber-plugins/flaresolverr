@@ -4,7 +4,6 @@ use axum::body::Body;
 use axum::http::{header, Request, StatusCode};
 use lemonfiber_contract::adapter::{about_path, ready_path, About};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::Resolving;
 use serde_json::json;
 use tower::ServiceExt as _;
 
@@ -16,11 +15,7 @@ fn a_key() -> String {
 }
 
 fn solver(fake: &Arc<Fake>) -> Arc<FlareSolverr> {
-    Arc::new(FlareSolverr::new(
-        fake.clone(),
-        "http://flaresolverr:8191",
-        Resolving::anywhere(),
-    ))
+    Arc::new(FlareSolverr::new(fake.clone(), "http://flaresolverr:8191"))
 }
 
 async fn answered(
@@ -95,7 +90,7 @@ async fn a_page_asked_for_over_the_contract_is_fetched_through_flaresolverr() {
     let fake = Fake::always(Answer::reply(
         200,
         json!({"status": "ok", "message": "", "solution": {
-            "url": "https://indexer.example/", "status": 200, "cookies": [],
+            "url": "https://indexer.example.org/", "status": 200, "cookies": [],
             "userAgent": "Mozilla/5.0", "response": "<html></html>"
         }})
         .to_string(),
@@ -106,7 +101,7 @@ async fn a_page_asked_for_over_the_contract_is_fetched_through_flaresolverr() {
         "POST",
         "/lemonfiber/indexer.proxy/v1/solve",
         Some(&a_key()),
-        &json!({ "url": "https://indexer.example/" }).to_string(),
+        &json!({ "url": "https://indexer.example.org/" }).to_string(),
     )
     .await;
 
@@ -114,7 +109,7 @@ async fn a_page_asked_for_over_the_contract_is_fetched_through_flaresolverr() {
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&body).ok(),
         Some(json!({
-            "status": 200, "url": "https://indexer.example/", "user_agent": "Mozilla/5.0",
+            "status": 200, "url": "https://indexer.example.org/", "user_agent": "Mozilla/5.0",
             "cookies": [], "page": "<html></html>"
         }))
     );

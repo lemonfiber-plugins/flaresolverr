@@ -1,10 +1,10 @@
 {
   "recorded_from": "ghcr.io/flaresolverr/flaresolverr@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767",
-  "note": "The contract's site, asked for where the recorder gives the adapter no network: the screen cannot resolve the host and refuses before FlareSolverr is asked, naming the reason and never the address.",
+  "note": "The contract's site, named by a name with no dot in it: the screen refuses it before FlareSolverr is asked, naming the reason and never the address.",
   "request": {"method": "POST", "path": "/lemonfiber/indexer.proxy/v1/solve", "accept": "application/json"},
   "response": {
     "status": 400,
     "headers": {"content-type": "application/problem+json"},
-    "json": {"detail": "the host could not be resolved", "type": "disallowed"}
+    "json": {"detail": "the host stands for this machine or a network of its own, not the internet", "type": "disallowed"}
   }
 }

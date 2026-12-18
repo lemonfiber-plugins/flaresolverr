@@ -1,8 +1,6 @@
-use std::net::IpAddr;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::Resolving;
 use lemonfiber_ports::http::{Method, JSON};
 use lemonfiber_ports::service::{Cookie, Failure, Solved, Solving as _};
 use serde_json::{json, Value};
@@ -11,19 +9,19 @@ use super::{FlareSolverr, CONTENT_TYPE, SERVICE, SOLVE_WITHIN};
 
 const BASE: &str = "http://flaresolverr:8191";
 
-const SITE: &str = "https://indexer.example/";
+const SITE: &str = "https://indexer.example.org/";
 
 fn solved() -> String {
     json!({
         "status": "ok",
         "message": "Challenge solved!",
         "solution": {
-            "url": "https://indexer.example/browse",
+            "url": "https://indexer.example.org/browse",
             "status": 200,
             "headers": {},
             "response": "<html>cleared</html>",
             "cookies": [{
-                "domain": ".indexer.example",
+                "domain": ".indexer.example.org",
                 "expiry": 1_767_312_000,
                 "httpOnly": true,
                 "name": "cf_clearance",
@@ -41,20 +39,8 @@ fn solved() -> String {
     .to_string()
 }
 
-/// An address out on the internet that every name stands for.
-const PUBLIC: [u8; 4] = [93, 184, 215, 14];
-
 fn solver(fake: &Arc<Fake>) -> FlareSolverr {
-    FlareSolverr::new(
-        fake.clone(),
-        BASE,
-        Resolving::standing_for(&[IpAddr::from(PUBLIC)]),
-    )
-}
-
-fn standing_for(fake: &Arc<Fake>, address: &str) -> FlareSolverr {
-    let address: IpAddr = address.parse().unwrap_or(IpAddr::from([127, 0, 0, 1]));
-    FlareSolverr::new(fake.clone(), BASE, Resolving::standing_for(&[address]))
+    FlareSolverr::new(fake.clone(), BASE)
 }
 
 fn disallowed_saying(answer: &Result<Solved, Failure>, said: &str) -> bool {
@@ -71,12 +57,12 @@ async fn a_page_is_fetched_through_its_api_with_the_cookies_that_cleared_it() {
         page,
         Some(Solved {
             status: 200,
-            url: "https://indexer.example/browse".to_owned(),
+            url: "https://indexer.example.org/browse".to_owned(),
             user_agent: "Mozilla/5.0 (X11; Linux x86_64)".to_owned(),
             cookies: vec![Cookie {
                 name: "cf_clearance".to_owned(),
                 value: "cleared".to_owned(),
-                domain: ".indexer.example".to_owned(),
+                domain: ".indexer.example.org".to_owned(),
             }],
             page: "<html>cleared</html>".to_owned(),
         })
@@ -111,15 +97,21 @@ async fn only_an_http_or_https_address_naming_a_host_by_name_is_fetched() {
     for (url, said) in [
         ("file:///etc/passwd", "only an http or https address"),
         ("FILE:///etc/passwd", "only an http or https address"),
-        ("gopher://indexer.example/", "only an http or https address"),
+        (
+            "gopher://indexer.example.org/",
+            "only an http or https address",
+        ),
         ("chrome://settings", "only an http or https address"),
         ("javascript:alert(1)", "only an http or https address"),
         ("data:text/html,<p>", "only an http or https address"),
         ("about:blank", "only an http or https address"),
         ("", "cannot be read"),
         ("http://", "cannot be read"),
-        ("https://user:pass@indexer.example/", "a user or a password"),
-        ("https://user@indexer.example/", "a user or a password"),
+        (
+            "https://user:pass@indexer.example.org/",
+            "a user or a password",
+        ),
+        ("https://user@indexer.example.org/", "a user or a password"),
         ("http://127.0.0.1/", "by number"),
         ("http://[::1]/", "by number"),
         ("http://10.0.0.1/", "by number"),
@@ -139,78 +131,53 @@ async fn only_an_http_or_https_address_naming_a_host_by_name_is_fetched() {
 }
 
 #[tokio::test]
-async fn a_name_standing_for_this_machine_or_a_network_of_its_own_is_never_fetched() {
+async fn a_name_for_this_machine_or_a_network_of_its_own_is_never_fetched() {
     let fake = Fake::always(Answer::reply(200, solved()));
 
-    for address in [
-        "127.0.0.1",
-        "::1",
-        "10.1.2.3",
-        "172.16.0.1",
-        "192.168.1.1",
-        "169.254.169.254",
-        "100.64.0.1",
-        "fd00::1",
-        "fe80::1",
-        "::ffff:10.0.0.1",
-        "0.0.0.0",
-        "255.255.255.255",
-        "224.0.0.1",
+    for url in [
+        "http://localhost:8989/",
+        "http://LOCALHOST/",
+        "http://localhost./",
+        "http://sonarr:8989/",
+        "http://nas/",
+        "http://host.docker.internal/",
+        "http://printer.local/",
+        "http://router.lan/",
+        "http://media.home.arpa/",
+        "http://indexer.test/",
+        "http://indexer.example/",
+        "http://hidden.onion/",
     ] {
-        let answer = standing_for(&fake, address)
-            .solve("https://indexer.example/")
-            .await;
+        let answer = solver(&fake).solve(url).await;
         assert!(
             disallowed_saying(&answer, "not the internet"),
-            "{address}: {answer:?}"
+            "{url}: {answer:?}"
         );
     }
     assert!(fake.requests().is_empty());
 }
 
 #[tokio::test]
-async fn localhost_is_never_fetched_however_it_resolves() {
+async fn no_name_is_looked_up_before_the_page_is_asked_for() {
     let fake = Fake::always(Answer::reply(200, solved()));
-    let solver = FlareSolverr::new(
-        fake.clone(),
-        BASE,
-        Arc::new(lemonfiber_outward::resolve::Lookup),
-    );
 
-    let answer = solver.solve("http://localhost:8989/").await;
+    let answer = solver(&fake)
+        .solve("https://a-name-nothing-answers-for.example.org/")
+        .await;
 
-    assert!(disallowed_saying(&answer, "not the internet"), "{answer:?}");
-    assert!(fake.requests().is_empty());
-}
-
-#[tokio::test]
-async fn a_name_that_stands_for_nothing_is_never_fetched() {
-    let fake = Fake::always(Answer::reply(200, solved()));
-    let unresolved = FlareSolverr::new(fake.clone(), BASE, Resolving::failing("no such name"));
-    let nowhere = FlareSolverr::new(fake.clone(), BASE, Resolving::standing_for(&[]));
-
-    let failing = unresolved.solve("https://indexer.example/").await;
-    let empty = nowhere.solve("https://indexer.example/").await;
-
-    assert!(
-        disallowed_saying(&failing, "could not be resolved"),
-        "{failing:?}"
-    );
-    assert!(
-        disallowed_saying(&empty, "stands for no address"),
-        "{empty:?}"
-    );
-    assert!(fake.requests().is_empty());
+    assert!(answer.is_ok(), "{answer:?}");
+    assert_eq!(fake.requests().len(), 1);
 }
 
 #[tokio::test]
 async fn a_refusal_names_the_reason_and_never_the_address() {
     let fake = Fake::always(Answer::reply(200, solved()));
 
-    let answer = standing_for(&fake, "10.0.0.1")
-        .solve("https://secret-host.example/private?token=abc")
+    let answer = solver(&fake)
+        .solve("https://secret-host.internal/private?token=abc")
         .await;
 
+    assert!(disallowed_saying(&answer, "not the internet"), "{answer:?}");
     let said = format!("{answer:?}");
     assert!(
         !said.contains("secret-host") && !said.contains("token"),
@@ -223,7 +190,7 @@ async fn the_address_handed_over_is_the_one_the_check_read() {
     let fake = Fake::always(Answer::reply(200, solved()));
 
     let answer = solver(&fake)
-        .solve("HTTPS://Indexer.Example:443/a/../b")
+        .solve("HTTPS://Indexer.Example.Org:443/a/../b")
         .await;
 
     assert!(answer.is_ok(), "{answer:?}");
@@ -232,7 +199,10 @@ async fn the_address_handed_over_is_the_one_the_check_read() {
         .and_then(|asked| asked.body)
         .and_then(|body| serde_json::from_str(&body).ok())
         .unwrap_or_default();
-    assert_eq!(body.get("url"), Some(&json!("https://indexer.example/b")));
+    assert_eq!(
+        body.get("url"),
+        Some(&json!("https://indexer.example.org/b"))
+    );
 }
 
 #[tokio::test]

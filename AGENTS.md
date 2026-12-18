@@ -42,12 +42,14 @@ says how the catalogue pins this repository and how lemonfiber carries it.
   `tests/manifest.rs` refuses a manifest whose `indexer.proxy` service is not
   fenced.
 - **The adapter screens every address first.** It is `http` or `https`, carries
-  no user or password, names its host by a name rather than a number, and every
-  address that name resolves to passes `lemonfiber_outward`. Anything else is
+  no user or password, names its host by a name rather than a number, and that
+  name is none `lemonfiber_outward::local` reads as one for this machine or a
+  network of its own. The adapter looks no name up: its posture is `confined`,
+  so it reaches FlareSolverr alone. Anything else is
   refused naming the reason, never the address, before FlareSolverr is asked, and
   what is handed over is the address as the screen read it. The browser follows
-  redirects and resolves names again, so the screen is a first refusal and never
-  the protection.
+  redirects and resolves every name itself, so the screen is a first refusal and
+  never the protection.
 - **The adapter answers inside the contract's deadline.** FlareSolverr is given
   `SOLVE_WITHIN` to fetch a page and the adapter waits `ANSWER_WITHIN` for it,
   both under the 60 seconds `indexer.proxy@1` allows.
