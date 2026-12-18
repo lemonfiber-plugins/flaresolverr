@@ -23,9 +23,10 @@ declared `network = { fenced = true }`, so lemonfiber runs it inside a fence
 whose rules refuse every connection to a private address or to the host. That
 fence is the boundary. The adapter also screens each address before handing it
 over, refusing any that is not `http` or `https`, carries a user or password,
-names its host by number, or resolves to an address of this machine or a network
-of its own. The screen is a first refusal only, because the browser follows
-redirects and resolves names again.
+names its host by number, or names it by a name for this machine or a network
+of its own, such as `localhost` or a name with no dot in it. The adapter looks
+no name up. The screen is a first refusal only, because the browser follows
+redirects and resolves every name itself.
 
 ## What is here
 

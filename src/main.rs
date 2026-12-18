@@ -35,11 +35,7 @@ async fn serve(settings: &Settings) -> Result<(), String> {
     }
     let web = Web::waiting(ANSWER_WITHIN)
         .map_err(|why| format!("no HTTP client could be made: {why}"))?;
-    let solver = FlareSolverr::new(
-        Arc::new(web),
-        settings.upstream.clone(),
-        Arc::new(lemonfiber_outward::resolve::Lookup),
-    );
+    let solver = FlareSolverr::new(Arc::new(web), settings.upstream.clone());
     let listener = tokio::net::TcpListener::bind(&settings.listen)
         .await
         .map_err(|why| format!("{} could not be listened on: {why}", settings.listen))?;

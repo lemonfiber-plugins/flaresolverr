@@ -2,20 +2,20 @@
 //! browser it drives, and whether it answers.
 //!
 //! Every address is screened before the browser is handed it: `http` or `https`, with no
-//! user or password, naming its host by a name rather than a number, and a name every
-//! address of which `lemonfiber_outward` passes. What is handed over is the address as
-//! the screen read it. The screen is a first refusal, not the protection: the browser
-//! follows redirects and resolves the name again, and what holds it off every private
-//! address and the host's own is the fence FlareSolverr runs inside.
+//! user or password, naming its host by a name rather than a number, and a name
+//! `lemonfiber_outward` does not read as one for this machine or a network of its own.
+//! No name is looked up: the adapter reaches FlareSolverr alone. What is handed over is
+//! the address as the screen read it. The screen is a first refusal, not the protection:
+//! the browser follows redirects and resolves every name itself, and what holds it off
+//! every private address and the host's own is the fence FlareSolverr runs inside.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_adapter_kit::endpoint::{describe, Endpoint};
-use lemonfiber_outward::{literal, outward, Inward};
+use lemonfiber_outward::{literal, local};
 use lemonfiber_ports::http::{Http, Method, Request, JSON};
-use lemonfiber_ports::resolve::Resolver;
 use lemonfiber_ports::service::{Cookie, Failure, Solved, Solving};
 use serde::Deserialize;
 use url::Url;
@@ -47,14 +47,16 @@ pub const SOLVE_WITHIN: Duration = Duration::from_secs(50);
 /// How long the adapter waits for FlareSolverr's answer, a little past what it gives it.
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(55);
 
+/// What is said of a name that stands for no place out on the internet.
+const INWARD: &str = "the host stands for this machine or a network of its own, not the internet";
+
 /// The schemes a page is fetched over.
 const FETCHED_OVER: [&str; 2] = ["http", "https"];
 
 /// One FlareSolverr, asked over its API at its address, handed only addresses the screen
-/// passes as `resolver` says what a name stands for.
+/// passes.
 pub struct FlareSolverr {
     endpoint: Endpoint,
-    resolver: Arc<dyn Resolver>,
 }
 
 #[derive(Deserialize)]
@@ -88,22 +90,16 @@ struct Greeting {
 }
 
 impl FlareSolverr {
-    /// The FlareSolverr at `address`, asked over `http`, every page's host resolved by
-    /// `resolver`.
-    pub fn new(
-        http: Arc<dyn Http>,
-        address: impl Into<String>,
-        resolver: Arc<dyn Resolver>,
-    ) -> Self {
+    /// The FlareSolverr at `address`, asked over `http`.
+    pub fn new(http: Arc<dyn Http>, address: impl Into<String>) -> Self {
         Self {
             endpoint: Endpoint::new(http, address, SERVICE),
-            resolver,
         }
     }
 
     /// `url` as the screen read it, where it passes as an address out on the internet, or
     /// why it does not, naming the reason and never the address.
-    async fn outside(&self, url: &str) -> Result<String, &'static str> {
+    fn outside(url: &str) -> Result<String, &'static str> {
         let read = Url::parse(url).map_err(|_| "the address cannot be read")?;
         if !FETCHED_OVER.contains(&read.scheme()) {
             return Err("only an http or https address is fetched");
@@ -112,19 +108,12 @@ impl FlareSolverr {
             return Err("an address carrying a user or a password is not fetched");
         }
         let host = read.host_str().unwrap_or_default();
-        let port = read.port_or_known_default().unwrap_or_default();
         if literal(host).is_some() {
             return Err("an address naming its host by number is not fetched");
         }
-        outward(self.resolver.as_ref(), host, port)
-            .await
-            .map_err(|why| match why {
-                Inward::Unresolved(_) => "the host could not be resolved",
-                Inward::Nameless | Inward::Nowhere => "the host stands for no address",
-                Inward::Internal(_) => {
-                    "the host stands for this machine or a network of its own, not the internet"
-                }
-            })?;
+        if local(host).is_some() {
+            return Err(INWARD);
+        }
         Ok(read.into())
     }
 }
@@ -132,7 +121,7 @@ impl FlareSolverr {
 #[async_trait]
 impl Solving for FlareSolverr {
     async fn solve(&self, url: &str) -> Result<Solved, Failure> {
-        let url = self.outside(url).await.map_err(|why| Failure::Disallowed {
+        let url = Self::outside(url).map_err(|why| Failure::Disallowed {
             service: SERVICE.to_owned(),
             detail: why.to_owned(),
         })?;
@@ -150,6 +139,7 @@ impl Solving for FlareSolverr {
                 headers: vec![(CONTENT_TYPE.to_owned(), JSON.to_owned())],
                 body: Some(body),
                 pinned: None,
+                deadline: None,
             })
             .await?;
         let answered: Answered = self.endpoint.decode(&response, "the page fetched")?;
@@ -182,6 +172,7 @@ impl Solving for FlareSolverr {
                 headers: Vec::new(),
                 body: None,
                 pinned: None,
+                deadline: None,
             })
             .await?;
         let greeting: Greeting = self.endpoint.decode(&response, "its greeting")?;
