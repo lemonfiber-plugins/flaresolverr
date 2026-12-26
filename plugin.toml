@@ -20,8 +20,10 @@ listens     = 8191
 health      = { kind = "tcp", timeout_s = 60 }
 criticality = "enhancing"
 memory_mib  = 300
-reaches     = "the indexer sites that challenge it"
-asks_for    = "Fetches a page through a headless browser when an indexer sits behind bot protection, which means it visits that indexer directly."
+stand_ins   = { "accounts.google.com" = "stand-ins/accounts.google.com.json", "clients2.google.com" = "stand-ins/clients2.google.com.json", "www.google.com" = "stand-ins/www.google.com.json" }
+trusts      = "/etc/ssl/certs/ca-certificates.crt"
+reaches     = "the indexer sites that challenge it, and Google, which its browser asks by itself"
+asks_for    = "Fetches a page through a headless browser when an indexer sits behind bot protection, which means it visits that indexer directly. That browser, Chromium, also asks Google for the time, for what its new tab page shows and suggests, and for the accounts signed in to it, of which there are none."
 native      = "flaresolverr"
 replaces    = "flaresolverr"
 network     = { fenced = true }
